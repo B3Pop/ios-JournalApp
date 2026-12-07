@@ -7,6 +7,8 @@ struct ContentView: View {
     @Query(sort: \JournalEntry.dateCreated, order: .reverse)
     private var entries: [JournalEntry]
 
+    @State private var isShowingNewEntry = false
+
     var body: some View {
         NavigationStack {
             List(entries) { entry in
@@ -22,6 +24,16 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("Journal")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("New Entry", systemImage: "plus") {
+                        isShowingNewEntry = true
+                    }
+                }
+            }
+            .sheet(isPresented: $isShowingNewEntry) {
+                NewEntryView()
+            }
         }
     }
 }
