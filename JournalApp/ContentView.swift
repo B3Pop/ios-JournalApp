@@ -12,7 +12,12 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             List(entries) { entry in
-                JournalEntryRow(entry: entry)
+                NavigationLink(value: entry) {
+                    JournalEntryRow(entry: entry)
+                }
+            }
+            .navigationDestination(for: JournalEntry.self) { entry in
+                EntryDetailView(entry: entry)
             }
             .overlay {
                 if entries.isEmpty {

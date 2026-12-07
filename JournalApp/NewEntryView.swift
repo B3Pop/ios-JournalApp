@@ -1,14 +1,30 @@
 import SwiftUI
 import SwiftData
 
-/// A screen for composing and saving a new journal entry.
+/// A screen for composing a new journal entry, or editing an existing one
+/// when `entry` is provided.
 struct NewEntryView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
-    @State private var title = ""
-    @State private var entryBody = ""
-    @State private var mood: Mood = .okay
+    /// The entry being edited, or `nil` when creating a new one.
+    private let entry: JournalEntry?
+
+    @State private var title: String
+    @State private var entryBody: String
+    @State private var mood: Mood
+    @State private var dateCreated: Date
+
+    init(entry: JournalEntry? = nil) {
+        self.entry = entry
+        // Pre-fill the form from the existing entry when editing.
+        _title = State(initialValue: entry?.title ?? "")
+        _entryBody = State(initialValue: entry?.body ?? "")
+        _mood = State(initialValue: entry?.mood ?? .okay)
+        _dateCreated = State(initialValue: entry?.dateCreated ?? .now)
+    }
+
+    private var isEditing: Bool { entry != nil }
 
     /// An entry needs a non-blank title before it can be saved.
     private var canSave: Bool {
@@ -26,12 +42,18 @@ struct NewEntryView: View {
                     MoodPicker(selection: $mood)
                 }
 
+                if isEditing {
+                    Section("Date") {
+                        DatePicker("Date", selection: $dateCreated)
+                    }
+                }
+
                 Section("Entry") {
                     TextEditor(text: $entryBody)
                         .frame(minHeight: 200)
                 }
             }
-            .navigationTitle("New Entry")
+            .navigationTitle(isEditing ? "Edit Entry" : "New Entry")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -48,12 +70,20 @@ struct NewEntryView: View {
     }
 
     private func save() {
-        let entry = JournalEntry(
-            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-            body: entryBody,
-            mood: mood
-        )
-        modelContext.insert(entry)
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let entry {
+            entry.title = trimmedTitle
+            entry.body = entryBody
+            entry.mood = mood
+            entry.dateCreated = dateCreated
+        } else {
+            let newEntry = JournalEntry(
+                title: trimmedTitle,
+                body: entryBody,
+                mood: mood
+            )
+            modelContext.insert(newEntry)
+        }
         dismiss()
     }
 }
