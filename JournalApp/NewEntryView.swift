@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 /// A screen for composing a new journal entry, or editing an existing one
-/// when `entry` is provided.
+/// when `entry` is provided. Laid out like a document page rather than a form.
 struct NewEntryView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -14,6 +14,12 @@ struct NewEntryView: View {
     @State private var entryBody: String
     @State private var mood: Mood
     @State private var dateCreated: Date
+
+    private enum Field: Hashable {
+        case title, body
+    }
+
+    @FocusState private var focusedField: Field?
 
     init(entry: JournalEntry? = nil) {
         self.entry = entry
@@ -33,37 +39,64 @@ struct NewEntryView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Title") {
-                    TextField("What's on your mind?", text: $title)
-                }
-
-                Section("Mood") {
-                    MoodPicker(selection: $mood)
-                }
-
-                if isEditing {
-                    Section("Date") {
-                        DatePicker("Date", selection: $dateCreated)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("How are you feeling?")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        MoodPicker(selection: $mood)
                     }
-                }
 
-                Section("Entry") {
-                    TextEditor(text: $entryBody)
-                        .frame(minHeight: 200)
+                    VStack(alignment: .leading, spacing: 6) {
+                        TextField("Title", text: $title, axis: .vertical)
+                            .font(.title.bold())
+                            .focused($focusedField, equals: .title)
+                            .submitLabel(.next)
+                            .onSubmit { focusedField = .body }
+
+                        if isEditing {
+                            DatePicker("Date", selection: $dateCreated)
+                                .labelsHidden()
+                                .fixedSize()
+                        } else {
+                            Text(dateCreated, format: .dateTime.weekday(.wide).month().day().hour().minute())
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Divider()
+
+                    TextField("Start writing…", text: $entryBody, axis: .vertical)
+                        .font(.body)
+                        .lineSpacing(4)
+                        .lineLimit(12...)
+                        .focused($focusedField, equals: .body)
                 }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .frame(maxWidth: 700, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isEditing ? "Edit Entry" : "New Entry")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    Button(role: .cancel) {
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
+                    Button(role: .confirm, action: save)
                         .disabled(!canSave)
+                }
+            }
+            .onAppear {
+                // Jump straight into typing for new entries.
+                if !isEditing {
+                    focusedField = .title
                 }
             }
         }
@@ -93,31 +126,44 @@ struct MoodPicker: View {
     @Binding var selection: Mood
 
     var body: some View {
-        HStack {
+        HStack(spacing: 8) {
             ForEach(Mood.allCases) { mood in
+                let isSelected = selection == mood
                 Button {
                     selection = mood
                 } label: {
-                    Text(mood.emoji)
-                        .font(.largeTitle)
-                        .padding(6)
-                        .background(
-                            Circle()
-                                .fill(selection == mood ? Color.accentColor.opacity(0.25) : .clear)
-                        )
-                        .scaleEffect(selection == mood ? 1.1 : 1.0)
+                    VStack(spacing: 4) {
+                        Text(mood.emoji)
+                            .font(.title)
+                            .scaleEffect(isSelected ? 1.15 : 1.0)
+                        Text(mood.displayName)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(isSelected ? .primary : .secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(isSelected ? mood.tint.opacity(0.22) : Color.secondary.opacity(0.08))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(isSelected ? mood.tint : .clear, lineWidth: 1.5)
+                    )
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
                 .accessibilityLabel(mood.displayName)
-                .accessibilityAddTraits(selection == mood ? .isSelected : [])
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .animation(.snappy, value: selection)
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: selection)
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
 #Preview {
     NewEntryView()
+        .tint(.brand)
         .modelContainer(for: JournalEntry.self, inMemory: true)
 }

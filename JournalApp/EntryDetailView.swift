@@ -14,21 +14,16 @@ struct EntryDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 8) {
-                    Text(entry.mood.emoji)
-                        .font(.largeTitle)
-                    Text(entry.mood.displayName)
-                        .font(.headline)
+                HStack(spacing: 10) {
+                    MoodBadge(mood: entry.mood)
+                    Text(entry.dateCreated, format: .dateTime.weekday(.wide).month().day().year().hour().minute())
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                .accessibilityElement(children: .combine)
 
                 Text(entry.title)
                     .font(.title.bold())
-
-                Text(entry.dateCreated, format: .dateTime.weekday(.wide).month().day().year().hour().minute())
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Divider()
 
@@ -39,11 +34,15 @@ struct EntryDetailView: View {
                 } else {
                     Text(entry.body)
                         .font(.body)
+                        .lineSpacing(5)
                         .textSelection(.enabled)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+            // Keeps lines a comfortable reading length on iPad.
+            .frame(maxWidth: 700, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
